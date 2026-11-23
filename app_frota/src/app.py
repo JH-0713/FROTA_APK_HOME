@@ -1427,5 +1427,5 @@ def main(page: ft.Page):
 
     page.add(tela_principal)
 
-
-ft.run(main)
+if __name__ == "__main__":
+    ft.run(main)
