@@ -42,22 +42,50 @@ def main(page: ft.Page):
 
     txt_erro = ft.Text("", color="red", size=12, weight=ft.FontWeight.BOLD)
 
+    campo_odometro = ft.TextField(
+        value="45210",
+        hint_text="Informe a quilometragem",
+        suffix=ft.Text("KM", size=10, color="#64748B"),
+        keyboard_type=ft.KeyboardType.NUMBER,
+        text_size=12,
+        height=44,
+        bgcolor="#F8FAFC",
+        border_color="#E2E8F0",
+        border_radius=10,
+    )
+
+    campo_observacoes = ft.TextField(
+        hint_text="Descreva qualquer detalhe, avaria recente, risco na lataria ou anomalia mecânica...",
+        multiline=True,
+        min_lines=3,
+        max_lines=4,
+        text_size=11,
+        bgcolor="#F8FAFC",
+        border_color="#E2E8F0",
+        border_radius=10,
+    )
+
+
+
     usuario_logado = {}
+    viatura_selecionada = {}
+
+    estado_checklist = {"combustivel": "3/4",
+                        "pneus": "Excelente",
+                        "oleo": "Normal",
+                        "freios": "OK (Regular)"
+                        }
+
+    status_equipamentos = {"Giroflex / Luminosos": True,
+                           "Sirene Acústica": True,
+                           "Rádio Transceptor": True,
+                           "Estepe, Macaco e Chave": True
+                           }
 
     def navegar(route):
         asyncio.create_task(
             page.push_route(route)
         )
-
-    # def navegar_paginas(e):
-    #     pagina = e.control.selected_index
-    #
-    #     if pagina == 0:
-    #         mostrar_checklist()
-    #     elif pagina == 1:
-    #         mudar_para_dashboard()
-    #     elif pagina == 2:
-    #         mostrar_viaturas()
 
     def efetuar_login():
 
@@ -72,20 +100,488 @@ def main(page: ft.Page):
 
         if tem_erro == False:
             txt_erro.value = ""
-            user_log = logar_user(matricula, senha)
+            dados,status = logar_user(matricula, senha)
 
-            if user_log[1] == 201:
-                txt_erro.value = user_log[0]['msg']
-                usuario_logado.update(user_log[0]['user'])
+            if status == 201:
+                txt_erro.value = dados['msg']
+                usuario_logado.update(dados['user'])
                 print(f'USUARIO: {usuario_logado}')
                 navegar("/tela_inicial")
 
             else:
                 txt_matricula.value = ""
                 txt_senha.value = ""
-                txt_erro.value = user_log[0]['msg']
+                txt_erro.value = dados['msg']
+
+    def navegar_paginas(e):
+        if e.control.selected_index == 0:
+            if viatura_selecionada:
+                return navegar('/checklist')
+            else:
+                return navegar('/viaturas')
+
+        elif e.control.selected_index == 1:
+            return navegar('/tela_inicial')
+
+        elif e.control.selected_index == 2:
+            return navegar('/viaturas')
+
+    def sair():
+        usuario_logado.clear()
+        viatura_selecionada.clear()
+        return navegar("/")
+
+    def selecionar_viatura(veiculo):
+        if viatura_selecionada.get('id_viatura') != veiculo['id_viatura']:
+            campo_odometro.value = str(veiculo['km_atual'])
+            campo_observacoes.value = ''
+
+            estado_checklist.update(
+                combustivel='3/4',
+                pneus='Excelente',
+                oleo='Normal',
+                freios='OK (Regular)'
+            )
+
+            for nome in status_equipamentos:
+                status_equipamentos[nome] = True
+
+        viatura_selecionada.update(veiculo)
+        if not campo_busca.value:
+            montar_lista_viatura()
+        else:
+            montar_lista_pesquisa()
+        page.update()
+
+    def confirmar_viatura():
+        if viatura_selecionada:
+            navegar('/checklist')
+
+    def montar_lista_viatura():
+        list_view.controls.clear()
+
+        var_viatura = get_viaturas()
+
+        if len(var_viatura) == 0:
+            list_view.controls.append(
+                ft.Text(
+                    "Nenhuma viatura encontrada.",
+                    color="grey600",
+                    size=12,
+                )
+            )
+
+        for i in var_viatura:
+            if viatura_selecionada.get('id_viatura') == i['id_viatura']:
+                selecionada = True
+            else:
+                selecionada = False
+
+            if i["status_atual"] == "disponivel":
+                status = "Operacional"
+                cor = "#059669"
+                fundo = "#E6F7F0"
+                icone = ft.Icons.DIRECTIONS_CAR
+
+            elif i["status_atual"] == "atencao":
+                status = "Atenção"
+                cor = "#D97706"
+                fundo = "#FFF7E6"
+                icone = ft.Icons.SHIELD_OUTLINED
+
+            else:
+                status = "Oficina"
+                cor = "#E05270"
+                fundo = "#FFF0F2"
+                icone = ft.Icons.BUILD_OUTLINED
+
+            if selecionada:
+                icone_selecao = ft.Icons.RADIO_BUTTON_CHECKED
+                cor_selecao = "#059669"
+                cor_texto = "#059669"
+                cor_borda = "#059669"
+                texto_selecao = "Selecionada"
+
+            else:
+                icone_selecao = ft.Icons.RADIO_BUTTON_UNCHECKED
+                cor_selecao = "#94A3B8"
+                cor_texto = "grey600"
+                cor_borda = "#E2E8F0"
+
+                if i["status_atual"] == "oficina":
+                    texto_selecao = "Indisponível"
+                else:
+                    texto_selecao = "Toque p/ selecionar"
+
+            if i["status_atual"] == "oficina":
+                fundo_card = "#F8FAFC"
+                opacidade = 0.65
+                acao = None
+
+            else:
+                fundo_card = "white"
+                opacidade = 1
+                acao = lambda e, v=i: selecionar_viatura(v)
+
+            list_view.controls.append(
+                ft.Container(
+                    padding=12,
+                    bgcolor=fundo_card,
+                    border_radius=14,
+                    border=ft.Border.all(
+                        1,
+                        cor_borda,
+                    ),
+                    opacity=opacidade,
+                    on_click=acao,
+                    content=ft.Column(
+                        spacing=0,
+                        controls=[
+                            ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Row(
+                                        spacing=8,
+                                        controls=[
+                                            ft.Container(
+                                                width=32,
+                                                height=32,
+                                                bgcolor=fundo,
+                                                border_radius=10,
+                                                alignment=ft.Alignment.CENTER,
+                                                content=ft.Icon(
+                                                    icone,
+                                                    color=cor,
+                                                    size=17,
+                                                ),
+                                            ),
+                                            ft.Column(
+                                                spacing=2,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=6,
+                                                        controls=[
+                                                            ft.Text(
+                                                                i["prefixo"],
+                                                                size=12,
+                                                                weight=ft.FontWeight.BOLD,
+                                                                color="#1A252F",
+                                                            ),
+                                                            ft.Container(
+                                                                content=ft.Text(
+                                                                    i["placa"],
+                                                                    size=9,
+                                                                    color="grey700",
+                                                                ),
+                                                                bgcolor="#F1F5F9",
+                                                                padding=4,
+                                                                border_radius=5,
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    ft.Text(
+                                                        i["modelo"],
+                                                        size=10,
+                                                        color="grey700",
+                                                    ),
+                                                ],
+                                            ),
+                                        ],
+                                    ),
+                                    ft.Container(
+                                        content=ft.Row(
+                                            spacing=4,
+                                            controls=[
+                                                ft.Text(
+                                                    "●",
+                                                    color=cor,
+                                                    size=8,
+                                                ),
+                                                ft.Text(
+                                                    status,
+                                                    size=9,
+                                                    color=cor,
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                            ],
+                                        ),
+                                        bgcolor=fundo,
+                                        padding=6,
+                                        border_radius=12,
+                                    ),
+                                ],
+                            ),
+                            ft.Divider(
+                                height=12,
+                                color="#F1F5F9",
+                            ),
+                            ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Row(
+                                        spacing=5,
+                                        controls=[
+                                            ft.Icon(
+                                                ft.Icons.SPEED,
+                                                size=12,
+                                                color="grey600",
+                                            ),
+                                            ft.Text(
+                                                f'{i["km_atual"]} km',
+                                                size=9,
+                                                color="grey600",
+                                            ),
+                                        ],
+                                    ),
+                                    ft.Row(
+                                        spacing=5,
+                                        controls=[
+                                            ft.Icon(
+                                                icone_selecao,
+                                                color=cor_selecao,
+                                                size=14,
+                                            ),
+                                            ft.Text(
+                                                texto_selecao,
+                                                size=9,
+                                                color=cor_texto,
+                                            ),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        ]
+                    ),
+                )
+            )
+
+        if viatura_selecionada:
+            botao_viatura.disabled = False
+            botao_viatura.content = (
+                f"Confirmar {viatura_selecionada['prefixo']}"
+            )
+
+        else:
+            botao_viatura.disabled = True
+            botao_viatura.content = "Selecione uma Viatura"
+
+    def montar_lista_pesquisa():
+        list_view.controls.clear()
+
+        var_viatura,status = pesquisar_viatura(campo_busca.value)
+        if len(var_viatura) == 0 or status == 400:
+            list_view.controls.append(
+                ft.Text(
+                    "Nenhuma viatura encontrada.",
+                    color="grey600",
+                    size=12,
+                )
+            )
+
+        for i in var_viatura:
+            print(f'viatura2: {viatura_selecionada.get("id_viatura")} {i['id_viatura']}')
+            if viatura_selecionada.get('id_viatura') == i['id_viatura']:
+                selecionada = True
+            else:
+                selecionada = False
+
+            if i["status_atual"] == "disponivel":
+                status = "Operacional"
+                cor = "#059669"
+                fundo = "#E6F7F0"
+                icone = ft.Icons.DIRECTIONS_CAR
+
+            elif i["status_atual"] == "atencao":
+                status = "Atenção"
+                cor = "#D97706"
+                fundo = "#FFF7E6"
+                icone = ft.Icons.SHIELD_OUTLINED
+
+            else:
+                status = "Oficina"
+                cor = "#E05270"
+                fundo = "#FFF0F2"
+                icone = ft.Icons.BUILD_OUTLINED
+
+            if selecionada:
+                icone_selecao = ft.Icons.RADIO_BUTTON_CHECKED
+                cor_selecao = "#059669"
+                cor_texto = "#059669"
+                cor_borda = "#059669"
+                texto_selecao = "Selecionada"
+
+            else:
+                icone_selecao = ft.Icons.RADIO_BUTTON_UNCHECKED
+                cor_selecao = "#94A3B8"
+                cor_texto = "grey600"
+                cor_borda = "#E2E8F0"
+
+                if i["status_atual"] == "oficina":
+                    texto_selecao = "Indisponível"
+                else:
+                    texto_selecao = "Toque p/ selecionar"
+
+            if i["status_atual"] == "oficina":
+                fundo_card = "#F8FAFC"
+                opacidade = 0.65
+                acao = None
+
+            else:
+                fundo_card = "white"
+                opacidade = 1
+                acao = lambda e, v=i: selecionar_viatura(v)
+
+            list_view.controls.append(
+                ft.Container(
+                    padding=12,
+                    bgcolor=fundo_card,
+                    border_radius=14,
+                    border=ft.Border.all(
+                        1,
+                        cor_borda,
+                    ),
+                    opacity=opacidade,
+                    on_click=acao,
+                    content=ft.Column(
+                        spacing=0,
+                        controls=[
+                            ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Row(
+                                        spacing=8,
+                                        controls=[
+                                            ft.Container(
+                                                width=32,
+                                                height=32,
+                                                bgcolor=fundo,
+                                                border_radius=10,
+                                                alignment=ft.Alignment.CENTER,
+                                                content=ft.Icon(
+                                                    icone,
+                                                    color=cor,
+                                                    size=17,
+                                                ),
+                                            ),
+                                            ft.Column(
+                                                spacing=2,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=6,
+                                                        controls=[
+                                                            ft.Text(
+                                                                i["prefixo"],
+                                                                size=12,
+                                                                weight=ft.FontWeight.BOLD,
+                                                                color="#1A252F",
+                                                            ),
+                                                            ft.Container(
+                                                                content=ft.Text(
+                                                                    i["placa"],
+                                                                    size=9,
+                                                                    color="grey700",
+                                                                ),
+                                                                bgcolor="#F1F5F9",
+                                                                padding=4,
+                                                                border_radius=5,
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    ft.Text(
+                                                        i["modelo"],
+                                                        size=10,
+                                                        color="grey700",
+                                                    ),
+                                                ],
+                                            ),
+                                        ],
+                                    ),
+                                    ft.Container(
+                                        content=ft.Row(
+                                            spacing=4,
+                                            controls=[
+                                                ft.Text(
+                                                    "●",
+                                                    color=cor,
+                                                    size=8,
+                                                ),
+                                                ft.Text(
+                                                    status,
+                                                    size=9,
+                                                    color=cor,
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                            ],
+                                        ),
+                                        bgcolor=fundo,
+                                        padding=6,
+                                        border_radius=12,
+                                    ),
+                                ],
+                            ),
+                            ft.Divider(
+                                height=12,
+                                color="#F1F5F9",
+                            ),
+                            ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Row(
+                                        spacing=5,
+                                        controls=[
+                                            ft.Icon(
+                                                ft.Icons.SPEED,
+                                                size=12,
+                                                color="grey600",
+                                            ),
+                                            ft.Text(
+                                                f'{i["km_atual"]} km',
+                                                size=9,
+                                                color="grey600",
+                                            ),
+                                        ],
+                                    ),
+                                    ft.Row(
+                                        spacing=5,
+                                        controls=[
+                                            ft.Icon(
+                                                icone_selecao,
+                                                color=cor_selecao,
+                                                size=14,
+                                            ),
+                                            ft.Text(
+                                                texto_selecao,
+                                                size=9,
+                                                color=cor_texto,
+                                            ),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        ]
+                    ),
+                )
+            )
+
+        if viatura_selecionada:
+            botao_viatura.disabled = False
+            botao_viatura.content = (
+                f"Confirmar {viatura_selecionada['prefixo']}"
+            )
+
+        else:
+            botao_viatura.disabled = True
+            botao_viatura.content = "Selecione uma Viatura"
 
     def route_change():
+        page.views.clear()
+
+        if page.route != '/' and not usuario_logado:
+            navegar('/')
+
+        if page.route == '/checklist' and not viatura_selecionada:
+            navegar('/viaturas')
+
         if page.route == "/":
             page.views.append(
                 ft.View(
@@ -260,7 +756,7 @@ def main(page: ft.Page):
                                 ft.IconButton(
                                     icon=ft.Icons.LOGOUT,
                                     icon_color="white",
-                                    # on_click=lambda _: mudar_para_login(),
+                                    on_click=lambda _: sair,
                                 )
                             ],
                         ),
@@ -268,7 +764,7 @@ def main(page: ft.Page):
                             selected_index=1,
                             bgcolor="white",
                             indicator_color="#f5dede",
-                            # on_change=navegar_paginas,
+                            on_change=navegar_paginas,
                             destinations=[
                                 ft.NavigationBarDestination(
                                     icon=ft.Icon(ft.Icons.CHECKLIST_OUTLINED,color='black'),
@@ -414,6 +910,7 @@ def main(page: ft.Page):
                                             bgcolor="#B70F33",
                                             border_radius=16,
                                             width=340,
+                                            on_click=lambda _:navegar('/viaturas'),
                                             content=ft.Row(
                                                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -472,6 +969,7 @@ def main(page: ft.Page):
                                                     ),
                                                 ],
                                             ),
+
                                         ),
 
                                         ft.Column(
@@ -506,7 +1004,6 @@ def main(page: ft.Page):
                                                     ],
                                                 ),
 
-                                                # Linha dos dois cards
                                                 ft.Row(
                                                     alignment=ft.MainAxisAlignment.CENTER,
                                                     spacing=10,
@@ -688,6 +1185,141 @@ def main(page: ft.Page):
                     )
                 )
 
+        elif page.route == '/viaturas':
+            if not campo_busca.value:
+                montar_lista_viatura()
+            else:
+                montar_lista_pesquisa()
+
+            page.views.append(
+                View(
+                    route='/viaturas',
+                    bgcolor='#1E293B',
+                    padding=16,
+                    navigation_bar=ft.NavigationBar(
+                        selected_index=2,
+                        bgcolor="white",
+                        indicator_color="#f5dede",
+                        on_change=navegar_paginas,
+                        destinations=[
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.CHECKLIST_OUTLINED,
+                                selected_icon=ft.Icons.CHECKLIST,
+                                label="Check-list",
+                            ),
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.HOME_OUTLINED,
+                                selected_icon=ft.Icons.HOME,
+                                label="Página inicial",
+                            ),
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.DIRECTIONS_CAR_OUTLINED,
+                                selected_icon=ft.Icons.DIRECTIONS_CAR,
+                                label="Viaturas",
+                            ),
+                        ],
+                    ),
+                    controls=[
+                        ft.Container(
+                            padding=12,
+                            bgcolor="#111C24",
+                            border_radius=10,
+                            content=ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Row(
+                                        spacing=8,
+                                        controls=[
+                                            ft.Icon(
+                                                ft.Icons.SHIELD_OUTLINED,
+                                                color="#F59E0B",
+                                                size=22,
+                                            ),
+                                            ft.Column(
+                                                spacing=1,
+                                                controls=[
+                                                    ft.Text(
+                                                        "PMSC OPERACIONAL",
+                                                        size=11,
+                                                        color="white",
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                    ft.Text(
+                                                        "10º BPM / 7ª RPM",
+                                                        size=9,
+                                                        color="grey400",
+                                                    ),
+                                                ],
+                                            ),
+                                        ],
+                                    ),
+                                ],
+                            ),
+                        ),
+                        ft.Container(
+                            margin=ft.Margin(0, 15, 0, 5),
+                            content=ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Column(
+                                        spacing=3,
+                                        controls=[
+                                            ft.Text(
+                                                "SELEÇÃO DE VIATURAS",
+                                                size=16,
+                                                color="#1E293B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            ft.Text(
+                                                "Veículos disponíveis para assunção de serviço no 10º BPM",
+                                                size=9,
+                                                color="grey600",
+                                            ),
+                                        ],
+                                    ),
+                                    ft.Container(
+                                        padding=8,
+                                        bgcolor="#E2E8F0",
+                                        border_radius=8,
+                                        content=ft.Column(
+                                            spacing=1,
+                                            controls=[
+                                                ft.Text(
+                                                    str(len(get_viaturas())),
+                                                    size=14,
+                                                    color="#1E293B",
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                                ft.Text(
+                                                    "Unidades",
+                                                    size=9,
+                                                    color="grey700",
+                                                ),
+                                            ],
+                                        ),
+                                    ),
+                                ],
+                            ),
+                        ),
+                        campo_busca,
+                        list_view,
+                        ft.Column(
+                            spacing=8,
+                            controls=[
+                                botao_viatura,
+                                ft.Text(
+                                    "A assunção vinculará seu prefixo ao checklist operacional do turno.",
+                                    size=9,
+                                    color="grey500",
+                                    text_align=ft.TextAlign.CENTER,
+                                ),
+                            ],
+                        ),
+                    ]
+                )
+            )
+
+
         page.update()
 
     async def view_pop(e):
@@ -696,7 +1328,32 @@ def main(page: ft.Page):
             top_view = page.views[-1]
             await page.push_route(top_view.route)
 
-    list_view = ListView(width=373, height=450)
+    list_view = ft.ListView(spacing=10, expand=True)
+
+    campo_busca = ft.TextField(
+        hint_text="Buscar por prefixo...",
+        prefix_icon=ft.Icons.SEARCH,
+
+        height=44,
+        text_size=11,
+        bgcolor="white",
+        border_radius=12,
+        border_color="#E2E8F0",
+        on_change=montar_lista_pesquisa,
+    )
+
+    botao_viatura = ft.Button(
+        content="Selecione uma Viatura",
+        disabled=True,
+        height=46,
+        width=370,
+        style=ft.ButtonStyle(
+            bgcolor="#CBD5E1",
+            color="white",
+            shape=ft.RoundedRectangleBorder(radius=10),
+        ),
+        on_click=confirmar_viatura,
+    )
 
     page.on_route_change = route_change
     page.on_view_pop = view_pop
