@@ -62,7 +62,7 @@ def main(page: ft.Page):
             page.push_route(route)
         )
 
-    async def efetuar_login():
+    def efetuar_login():
         if not txt_matricula.value or not txt_senha.value:
             txt_erro.value = "Por favor, preencha todos os campos!"
         else:
@@ -72,8 +72,7 @@ def main(page: ft.Page):
                 usuario_logado.pop('senha', None)
                 txt_senha.value = ""
                 txt_matricula.value = ""
-                await navegar('/tela_inicial')
-                return
+                navegar('/tela_inicial')
             txt_erro.value = resposta.get('msg', 'Erro no login')
         page.update()
 
@@ -350,9 +349,9 @@ def main(page: ft.Page):
         if e is not None:
             page.update()
 
-    async def confirmar_viatura(e):
+    def confirmar_viatura(e):
         if viatura_selecionada:
-            await navegar('/checklist')
+             navegar('/checklist')
 
     def navegar_paginas(e):
         if e.control.selected_index == 0:
@@ -367,10 +366,65 @@ def main(page: ft.Page):
         elif e.control.selected_index == 2:
             return navegar('/viaturas')
 
-    async def sair(e):
+    def sair(e):
         usuario_logado.clear()
         viatura_selecionada.clear()
-        await navegar('/')
+        navegar('/')
+
+    def cadastrar_checklist(e):
+        if not usuario_logado:
+            page.go('/login')
+
+        if not viatura_selecionada:
+            page.go('/viaturas')
+            return
+
+        if (
+                not campo_odometro.value
+                or not campo_combustivel.value
+                or not campo_pneus.value
+                or not campo_oleo.value
+                or not campo_freios.value
+        ):
+            txt_checklist.value = "Preencha todos os campos obrigatórios."
+            txt_checklist.color = "red"
+            page.update()
+            return
+
+        try:
+            dados = {
+                "id_usuario": usuario_logado["id_usuario"],
+                "id_viatura": viatura_selecionada["id_viatura"],
+                "odometro": int(campo_odometro.value),
+                "combustivel": campo_combustivel.value,
+                "pneus": campo_pneus.value,
+                "oleo": campo_oleo.value,
+                "freios": campo_freios.value,
+                "giroflex": campo_giroflex.value,
+                "sirene": campo_sirene.value,
+                "radio": campo_radio.value,
+                "estepe": campo_estepe.value,
+                "observacoes": campo_observacoes.value,
+            }
+
+            resultado = requests.post(
+                f"{api_url}/cadastrar_checklist",
+                json=dados,
+                timeout=10,
+            )
+
+            if resultado.status_code in (200, 201):
+                txt_checklist.value = "Checklist cadastrada com sucesso!"
+                txt_checklist.color = "green"
+            else:
+                txt_checklist.value = "Erro ao cadastrar checklist."
+                txt_checklist.color = "red"
+
+        except Exception as erro:
+            txt_checklist.value = str(erro)
+            txt_checklist.color = "red"
+
+        page.update()
 
     list_view = ft.ListView(spacing=10, expand=True)
 
@@ -397,6 +451,87 @@ def main(page: ft.Page):
             shape=ft.RoundedRectangleBorder(radius=10),
         ),
         on_click=confirmar_viatura,
+    )
+
+    campo_combustivel = ft.SegmentedButton(
+        selected=set(),
+        allow_empty_selection=True,
+        allow_multiple_selection=False,
+        segments=[
+            ft.Segment(value="1/4", label=ft.Text("1/4", size=10)),
+            ft.Segment(value="1/2", label=ft.Text("1/2", size=10)),
+            ft.Segment(value="3/4", label=ft.Text("3/4", size=10)),
+            ft.Segment(value="Cheio", label=ft.Text("Cheio", size=10)),
+        ],
+    )
+
+    campo_pneus = ft.SegmentedButton(
+        selected=set(),
+        allow_empty_selection=True,
+        allow_multiple_selection=False,
+        segments=[
+            ft.Segment(value="ok", label=ft.Text("Excelente", size=10)),
+            ft.Segment(value="intermediario", label=ft.Text("Regular", size=10)),
+            ft.Segment(value="ruim", label=ft.Text("Troca/Crítico", size=10)),
+        ],
+    )
+
+    campo_oleo = ft.SegmentedButton(
+        selected=set(),
+        allow_empty_selection=True,
+        allow_multiple_selection=False,
+        segments=[
+            ft.Segment(value="alto", label=ft.Text("Alto", size=10)),
+            ft.Segment(value="medio", label=ft.Text("Normal", size=10)),
+            ft.Segment(value="baixo", label=ft.Text("Baixo", size=10)),
+        ],
+    )
+
+    campo_freios = ft.SegmentedButton(
+        selected=set(),
+        allow_empty_selection=True,
+        allow_multiple_selection=False,
+        segments=[
+            ft.Segment(value="ok", label=ft.Text("OK (Regular)", size=10)),
+            ft.Segment(value="atencao", label=ft.Text("Atenção", size=10)),
+        ],
+    )
+
+    check_giroflex = ft.Switch(
+        value=False,
+        active_color="#31543D",
+    )
+
+    check_sirene = ft.Switch(
+        value=False,
+        active_color="#31543D",
+    )
+
+    check_radio = ft.Switch(
+        value=False,
+        active_color="#31543D",
+    )
+
+    check_kit_emergencia = ft.Switch(
+        value=False,
+        active_color="#31543D",
+    )
+
+    campo_observacoes = ft.TextField(
+        hint_text="Descreva possíveis avarias ou observações...",
+        multiline=True,
+        min_lines=3,
+        max_lines=5,
+        border_radius=8,
+        border_color="#CBD5E1",
+        color="#334155",
+        text_size=12,
+    )
+
+    txt_checklist = ft.Text(
+        value="",
+        size=11,
+        weight=ft.FontWeight.BOLD,
     )
 
     def route_change(e=None):
@@ -1146,47 +1281,8 @@ def main(page: ft.Page):
                 )
             )
         elif page.route == '/checklist':
-            texto_viatura = f"Viatura: {viatura_selecionada['prefixo']} ({viatura_selecionada['modelo']})"
-            nome_policial = usuario_logado['nome']
-            matricula = usuario_logado['matricula']
-            linhas_equipamentos = []
-            dados_equipamentos = [
-                ("Giroflex / Luminosos", ft.Icons.WB_SUNNY_OUTLINED, "Frontal e traseiro funcionando"),
-                ("Sirene Acústica", ft.Icons.VOLUME_UP_OUTLINED, "Módulos Yelp, Wail e Buzina"),
-                ("Rádio Transceptor", ft.Icons.SPEAKER_OUTLINED, "Canal COPOM operacional"),
-                ("Estepe, Macaco e Chave", ft.Icons.TIRE_REPAIR, "Kit de emergência no porta-malas"),
-            ]
-
-            for nome, icone, descricao in dados_equipamentos:
-                chave = ft.Switch(
-                    value=status_equipamentos[nome],
-                    active_color="#31543D",
-                    on_change=lambda e, n=nome: atualizar_equipamento(n, e.control.value),
-                )
-                linhas_equipamentos.append(
-                    ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        controls=[
-                            ft.Row(
-                                spacing=8,
-                                expand=True,
-                                controls=[
-                                    ft.Icon(icone, size=15, color="#64748B"),
-                                    ft.Column(
-                                        spacing=1,
-                                        controls=[
-                                            ft.Text(nome, size=10, color="#334155", weight=ft.FontWeight.BOLD),
-                                            ft.Text(descricao, size=9, color="#94A3B8"),
-                                        ],
-                                    ),
-                                ],
-                            ),
-                            chave,
-                        ],
-                    )
-                )
             page.views.append(
-                ft.View(
+                View(
                     route='/checklist',
                     bgcolor='#1E293B',
                     padding=16,
@@ -1219,6 +1315,8 @@ def main(page: ft.Page):
                             width=370,
                             spacing=10,
                             controls=[
+                                # INFORMAÇÕES DO USUÁRIO E DA VIATURA
+
                                 ft.Container(
                                     padding=12,
                                     bgcolor="white",
@@ -1232,67 +1330,358 @@ def main(page: ft.Page):
                                                     ft.Column(
                                                         spacing=2,
                                                         controls=[
-                                                            ft.Text(nome_policial, size=12, color="#1E293B",
-                                                                    weight=ft.FontWeight.BOLD),
-                                                            ft.Text(f"Matrícula: {matricula} • 10º BPM", size=9,
-                                                                    color="#94A3B8"),
+                                                            ft.Text(
+                                                                str(usuario_logado.get("nome", "")),
+                                                                size=12,
+                                                                color="#1E293B",
+                                                                weight=ft.FontWeight.BOLD,
+                                                            ),
+                                                            ft.Text(
+                                                                f"Matrícula: {usuario_logado.get('matricula', '')} • 10º BPM",
+                                                                size=9,
+                                                                color="#94A3B8",
+                                                            ),
                                                         ],
                                                     ),
                                                     ft.Container(
                                                         padding=6,
                                                         bgcolor="#E6F7F0",
                                                         border_radius=10,
-                                                        content=ft.Text("Em Serviço", size=9, color="#059669",
-                                                                        weight=ft.FontWeight.BOLD),
+                                                        content=ft.Text(
+                                                            "Em Serviço",
+                                                            size=9,
+                                                            color="#059669",
+                                                            weight=ft.FontWeight.BOLD,
+                                                        ),
                                                     ),
                                                 ],
                                             ),
-                                            ft.Text(texto_viatura, size=10, color="#334155", weight=ft.FontWeight.BOLD),
+                                            ft.Text(
+                                                f"Viatura: {viatura_selecionada.get('prefixo', '')} "
+                                                f"({viatura_selecionada.get('modelo', '')})",
+                                                size=10,
+                                                color="#334155",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
                                         ],
                                     ),
                                 ),
 
-                                criar_secao_checklist(
-                                    "1. IDENTIFICAÇÃO & QUILOMETRAGEM",
-                                    ft.Icons.SPEED,
-                                    [
-                                        ft.Text("Odômetro de Partida", size=10, color="#64748B",
-                                                weight=ft.FontWeight.BOLD),
-                                        campo_odometro,
-                                        ft.Text("Nível de Combustível", size=10, color="#64748B",
-                                                weight=ft.FontWeight.BOLD),
-                                        criar_opcoes("combustivel", ["1/4", "1/2", "3/4", "Cheio"]),
-                                    ],
+                                # 1. IDENTIFICAÇÃO E QUILOMETRAGEM
+
+                                ft.Container(
+                                    padding=12,
+                                    bgcolor="white",
+                                    border_radius=14,
+                                    content=ft.Column(
+                                        spacing=10,
+                                        controls=[
+                                            ft.Row(
+                                                spacing=8,
+                                                controls=[
+                                                    ft.Icon(
+                                                        ft.Icons.SPEED,
+                                                        size=18,
+                                                        color="#31543D",
+                                                    ),
+                                                    ft.Text(
+                                                        "1. IDENTIFICAÇÃO & QUILOMETRAGEM",
+                                                        size=11,
+                                                        color="#1E293B",
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                ],
+                                            ),
+                                            ft.Divider(
+                                                height=1,
+                                                color="#E2E8F0",
+                                            ),
+                                            ft.Text(
+                                                "Odômetro de Partida",
+                                                size=10,
+                                                color="#64748B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            campo_odometro,
+                                            ft.Text(
+                                                "Nível de Combustível",
+                                                size=10,
+                                                color="#64748B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            campo_combustivel,
+                                        ],
+                                    ),
                                 ),
 
-                                criar_secao_checklist(
-                                    "2. CONDIÇÕES MECÂNICAS E PNEUS",
-                                    ft.Icons.TIRE_REPAIR,
-                                    [
-                                        ft.Text("Estado dos Pneus", size=10, color="#64748B",
-                                                weight=ft.FontWeight.BOLD),
-                                        criar_opcoes("pneus", ["Excelente", "Regular", "Troca/Crítico"]),
-                                        ft.Text("Nível do Óleo", size=10, color="#64748B", weight=ft.FontWeight.BOLD),
-                                        criar_opcoes("oleo", ["Normal", "Baixo", "Crítico"]),
-                                        ft.Text("Freios e Fluidos", size=10, color="#64748B",
-                                                weight=ft.FontWeight.BOLD),
-                                        criar_opcoes("freios", ["OK (Regular)", "Atenção"]),
-                                    ],
+                                # 2. CONDIÇÕES MECÂNICAS E PNEUS
+
+                                ft.Container(
+                                    padding=12,
+                                    bgcolor="white",
+                                    border_radius=14,
+                                    content=ft.Column(
+                                        spacing=10,
+                                        controls=[
+                                            ft.Row(
+                                                spacing=8,
+                                                controls=[
+                                                    ft.Icon(
+                                                        ft.Icons.TIRE_REPAIR,
+                                                        size=18,
+                                                        color="#31543D",
+                                                    ),
+                                                    ft.Text(
+                                                        "2. CONDIÇÕES MECÂNICAS E PNEUS",
+                                                        size=11,
+                                                        color="#1E293B",
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                ],
+                                            ),
+                                            ft.Divider(
+                                                height=1,
+                                                color="#E2E8F0",
+                                            ),
+                                            ft.Text(
+                                                "Estado dos Pneus",
+                                                size=10,
+                                                color="#64748B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            campo_pneus,
+                                            ft.Text(
+                                                "Nível do Óleo",
+                                                size=10,
+                                                color="#64748B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            campo_oleo,
+                                            ft.Text(
+                                                "Freios e Fluidos",
+                                                size=10,
+                                                color="#64748B",
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            campo_freios,
+                                        ],
+                                    ),
                                 ),
 
-                                criar_secao_checklist(
-                                    "3. EQUIPAMENTOS & SINALIZAÇÃO",
-                                    ft.Icons.CHECKLIST_RTL,
-                                    linhas_equipamentos,
+                                # 3. EQUIPAMENTOS E SINALIZAÇÃO
+
+                                ft.Container(
+                                    padding=12,
+                                    bgcolor="white",
+                                    border_radius=14,
+                                    content=ft.Column(
+                                        spacing=10,
+                                        controls=[
+                                            ft.Row(
+                                                spacing=8,
+                                                controls=[
+                                                    ft.Icon(
+                                                        ft.Icons.CHECKLIST_RTL,
+                                                        size=18,
+                                                        color="#31543D",
+                                                    ),
+                                                    ft.Text(
+                                                        "3. EQUIPAMENTOS & SINALIZAÇÃO",
+                                                        size=11,
+                                                        color="#1E293B",
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                ],
+                                            ),
+                                            ft.Divider(
+                                                height=1,
+                                                color="#E2E8F0",
+                                            ),
+
+                                            # GIROFLEX
+
+                                            ft.Row(
+                                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=8,
+                                                        expand=True,
+                                                        controls=[
+                                                            ft.Icon(
+                                                                ft.Icons.WB_SUNNY_OUTLINED,
+                                                                size=15,
+                                                                color="#64748B",
+                                                            ),
+                                                            ft.Column(
+                                                                spacing=1,
+                                                                controls=[
+                                                                    ft.Text(
+                                                                        "Giroflex / Luminosos",
+                                                                        size=10,
+                                                                        color="#334155",
+                                                                        weight=ft.FontWeight.BOLD,
+                                                                    ),
+                                                                    ft.Text(
+                                                                        "Frontal e traseiro funcionando",
+                                                                        size=9,
+                                                                        color="#94A3B8",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    campo_giroflex,
+                                                ],
+                                            ),
+
+                                            # SIRENE
+
+                                            ft.Row(
+                                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=8,
+                                                        expand=True,
+                                                        controls=[
+                                                            ft.Icon(
+                                                                ft.Icons.VOLUME_UP_OUTLINED,
+                                                                size=15,
+                                                                color="#64748B",
+                                                            ),
+                                                            ft.Column(
+                                                                spacing=1,
+                                                                controls=[
+                                                                    ft.Text(
+                                                                        "Sirene Acústica",
+                                                                        size=10,
+                                                                        color="#334155",
+                                                                        weight=ft.FontWeight.BOLD,
+                                                                    ),
+                                                                    ft.Text(
+                                                                        "Módulos Yelp, Wail e Buzina",
+                                                                        size=9,
+                                                                        color="#94A3B8",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    campo_sirene,
+                                                ],
+                                            ),
+
+                                            # RÁDIO
+
+                                            ft.Row(
+                                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=8,
+                                                        expand=True,
+                                                        controls=[
+                                                            ft.Icon(
+                                                                ft.Icons.SPEAKER_OUTLINED,
+                                                                size=15,
+                                                                color="#64748B",
+                                                            ),
+                                                            ft.Column(
+                                                                spacing=1,
+                                                                controls=[
+                                                                    ft.Text(
+                                                                        "Rádio Transceptor",
+                                                                        size=10,
+                                                                        color="#334155",
+                                                                        weight=ft.FontWeight.BOLD,
+                                                                    ),
+                                                                    ft.Text(
+                                                                        "Canal COPOM operacional",
+                                                                        size=9,
+                                                                        color="#94A3B8",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    campo_radio,
+                                                ],
+                                            ),
+
+                                            # ESTEPE, MACACO E CHAVE
+
+                                            ft.Row(
+                                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=8,
+                                                        expand=True,
+                                                        controls=[
+                                                            ft.Icon(
+                                                                ft.Icons.TIRE_REPAIR,
+                                                                size=15,
+                                                                color="#64748B",
+                                                            ),
+                                                            ft.Column(
+                                                                spacing=1,
+                                                                controls=[
+                                                                    ft.Text(
+                                                                        "Estepe, Macaco e Chave",
+                                                                        size=10,
+                                                                        color="#334155",
+                                                                        weight=ft.FontWeight.BOLD,
+                                                                    ),
+                                                                    ft.Text(
+                                                                        "Kit de emergência no porta-malas",
+                                                                        size=9,
+                                                                        color="#94A3B8",
+                                                                    ),
+                                                                ],
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    campo_estepe,
+                                                ],
+                                            ),
+                                        ],
+                                    ),
                                 ),
 
-                                criar_secao_checklist(
-                                    "4. OBSERVAÇÕES / AVARIAS",
-                                    ft.Icons.EDIT_NOTE,
-                                    [
-                                        campo_observacoes,
-                                    ],
+                                # 4. OBSERVAÇÕES E AVARIAS
+
+                                ft.Container(
+                                    padding=12,
+                                    bgcolor="white",
+                                    border_radius=14,
+                                    content=ft.Column(
+                                        spacing=10,
+                                        controls=[
+                                            ft.Row(
+                                                spacing=8,
+                                                controls=[
+                                                    ft.Icon(
+                                                        ft.Icons.EDIT_NOTE,
+                                                        size=18,
+                                                        color="#31543D",
+                                                    ),
+                                                    ft.Text(
+                                                        "4. OBSERVAÇÕES / AVARIAS",
+                                                        size=11,
+                                                        color="#1E293B",
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                ],
+                                            ),
+                                            ft.Divider(
+                                                height=1,
+                                                color="#E2E8F0",
+                                            ),
+                                            campo_observacoes,
+                                        ],
+                                    ),
                                 ),
+
+                                # BOTÃO DE CADASTRO
+
+                                txt_checklist,
 
                                 ft.Button(
                                     content="Finalizar Check-list",
@@ -1301,13 +1690,15 @@ def main(page: ft.Page):
                                     style=ft.ButtonStyle(
                                         bgcolor="#31543D",
                                         color="white",
-                                        shape=ft.RoundedRectangleBorder(radius=10),
+                                        shape=ft.RoundedRectangleBorder(
+                                            radius=10,
+                                        ),
                                     ),
-                                    on_click=finalizar_checklist,
+                                    on_click=cadastrar_checklist,
                                 ),
                             ],
-                        )
-                    ]
+                        ),
+                    ],
                 )
             )
         page.update()

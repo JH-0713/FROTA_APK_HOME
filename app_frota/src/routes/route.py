@@ -1,6 +1,6 @@
 import requests
 
-api_url = "http://10.116.17.155:5005"
+api_url = "http://10.116.17.155:5006"
 
 def logar_user(email,senha):
     url = f"{api_url}/login"
@@ -32,3 +32,17 @@ def pesquisar_viatura(prefixo):
     result = requests.post(url,json=dados)
 
     return result.json(),result.status_code
+
+def get_count_check(var_id):
+    url = f"{api_url}/get_count_check/{var_id}"
+
+    result = requests.get(url)
+
+    return result.json()
+
+def get_dados_check(var_id):
+    url = f"{api_url}/get_dados_check/{var_id}"
+
+    result = requests.get(url)
+
+    return result.json(), result.status_code

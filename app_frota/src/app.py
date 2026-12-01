@@ -66,7 +66,7 @@ def main(page: ft.Page):
     campo_odometro = ft.TextField(
         value="45210",
         hint_text="Informe a quilometragem",
-        suffix=ft.Text("KM", size=10, color="#64748B"),
+        suffix=ft.Text("km_atual", size=10, color="#64748B"),
         keyboard_type=ft.KeyboardType.NUMBER,
         text_size=12,
         height=44,
@@ -122,9 +122,9 @@ def main(page: ft.Page):
                 txt_senha.value = ""
                 txt_erro.value = user_log[0]['msg']
 
-    def criar_opcoes(grupo, opcoes):
-        controles = []
+    def criar_opcoes(opcoes):
         for opcao in opcoes:
+            # retorna ne é true ou false
             ativo = estado_checklist[grupo] == opcao
             controles.append(
                 ft.Container(
@@ -214,7 +214,7 @@ def main(page: ft.Page):
 
         if veiculo_selecionado:
             texto_viatura = f"Viatura: {veiculo_selecionado['prefixo']} ({veiculo_selecionado['modelo']})"
-            km_inicial = veiculo_selecionado["km"].replace(".", "").replace(" km", "")
+            km_inicial = veiculo_selecionado["km_atual"]
             if campo_odometro.value == "45210":
                 campo_odometro.value = km_inicial
         else:
@@ -338,16 +338,7 @@ def main(page: ft.Page):
                         ft.Icons.EDIT_NOTE,
                         [
                             campo_observacoes,
-                            ft.OutlinedButton(
-                                content=ft.Row(
-                                    alignment=ft.MainAxisAlignment.CENTER,
-                                    controls=[
-                                        ft.Icon(ft.Icons.ADD_A_PHOTO_OUTLINED, size=14),
-                                        ft.Text("Anexar Foto de Avaria", size=10),
-                                    ],
-                                ),
-                                on_click=anexar_foto,
-                            ),
+
                         ],
                     ),
 
@@ -438,7 +429,7 @@ def main(page: ft.Page):
     # ---------------- TELA DE VIATURAS ----------------
 
     def selecionar_viatura(veiculo):
-        if not veiculo["disponivel"]:
+        if not veiculo["status_atual"]:
             return
 
         estado_viaturas["selecionada"] = veiculo["prefixo"]
@@ -448,7 +439,7 @@ def main(page: ft.Page):
         selecionada = (
                 estado_viaturas["selecionada"] == veiculo["prefixo"]
         )
-        status = veiculo["status"]
+        status = veiculo["status_atual"]
 
         if status == "Operacional":
             cor = "#059669"
@@ -545,7 +536,7 @@ def main(page: ft.Page):
                             controls=[
                                 ft.Icon(ft.Icons.SPEED, size=12, color="grey600"),
                                 ft.Text(
-                                    veiculo["km"],
+                                    veiculo["km_atual"],
                                     size=9,
                                     color="grey600",
                                 ),
@@ -566,7 +557,7 @@ def main(page: ft.Page):
                                     if selecionada
                                     else (
                                         "Indisponível"
-                                        if not veiculo["disponivel"]
+                                        if not veiculo["status_atual"]
                                         else "Toque p/ selecionar"
                                     ),
                                     size=9,
@@ -583,17 +574,17 @@ def main(page: ft.Page):
 
         return ft.Container(
             padding=12,
-            bgcolor="#F8FAFC" if not veiculo["disponivel"] else "white",
+            bgcolor="#F8FAFC" if not veiculo["status_atual"] else "white",
             border_radius=14,
             border=ft.Border.all(
                 1,
                 "#059669" if selecionada else "#E2E8F0",
             ),
-            opacity=0.65 if not veiculo["disponivel"] else 1,
+            opacity=0.65 if not veiculo["status_atual"] else 1,
             content=ft.Column(spacing=0, controls=conteudo_card),
             on_click=(
                 lambda e, v=veiculo: selecionar_viatura(v)
-                if v["disponivel"]
+                if v["status_atual"]
                 else None
             ),
         )
@@ -607,12 +598,12 @@ def main(page: ft.Page):
         for veiculo in veiculos:
             print(veiculo)
             corresponde_filtro = (
-                    filtro == "Todos" or veiculo['viatura']["status"] == filtro
+                    filtro == "Todos" or veiculo["status_atual"] == filtro
             )
             corresponde_busca = (
-                    busca in veiculo['viatura']["prefixo"].lower()
-                    or busca in veiculo['viatura']["placa"].lower()
-                    or busca in veiculo['carro_modelo']["modelo"].lower()
+                    busca in veiculo["prefixo"].lower()
+                    or busca in veiculo["placa"].lower()
+                    or busca in veiculo["modelo"].lower()
             )
 
             if corresponde_filtro and corresponde_busca:
@@ -648,7 +639,7 @@ def main(page: ft.Page):
             quantidade = (
                 len(veiculos)
                 if nome == "Todos"
-                else sum(1 for v in veiculos if v["status"] == nome)
+                else sum(1 for v in veiculos if v["status_atual"] == nome)
             )
             ativo = filtro == nome
 
@@ -1148,7 +1139,7 @@ def main(page: ft.Page):
                                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                                             controls=[
                                                 ft.Text(
-                                                    "Status",
+                                                    "status_atual",
                                                     size=10,
                                                     color="grey500",
                                                 ),

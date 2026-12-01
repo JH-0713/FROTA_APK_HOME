@@ -65,10 +65,10 @@ def main(page: ft.Page):
         border_radius=10,
     )
 
-
-
     usuario_logado = {}
     viatura_selecionada = {}
+    registro_checklist = {}
+    opcoes_selecionadas = {}
 
     estado_checklist = {"combustivel": "3/4",
                         "pneus": "Excelente",
@@ -86,6 +86,21 @@ def main(page: ft.Page):
         asyncio.create_task(
             page.push_route(route)
         )
+
+    def verificar_viatura(var_id):
+        contagem = get_count_check(var_id=var_id)
+        print('CONTAGEM',contagem)
+        print('-' *20)
+        if contagem % 2 == 0:
+            return None
+        else:
+            dados_v,status_via = get_dados_check(var_id=var_id)
+            print('DADOS',dados_v)
+            print('-' * 20)
+            if status_via == 200:
+                return dados_v
+            else:
+                return None
 
     def efetuar_login():
 
@@ -105,7 +120,16 @@ def main(page: ft.Page):
             if status == 201:
                 txt_erro.value = dados['msg']
                 usuario_logado.update(dados['user'])
-                print(f'USUARIO: {usuario_logado}')
+                # Verifica se Possui uma checklist sem fechamento
+                verific_v1 = verificar_viatura(usuario_logado['id_policial'])
+                if verific_v1 != None:
+                    registro_checklist.update(verific_v1)
+                    viatura_selecionada.update(verific_v1['viatura'])
+
+                print(f'Usuario: {usuario_logado}')
+                print('-' * 20)
+                print(f'Viatura: {viatura_selecionada}')
+                print('-' * 20)
                 navegar("/tela_inicial")
 
             else:
@@ -152,6 +176,19 @@ def main(page: ft.Page):
         else:
             montar_lista_pesquisa()
         page.update()
+
+    def verificar_status(status):
+        contagem = get_count_check(usuario_logado['id_policial'])
+        if status == 'turno':
+            if contagem % 2 == 0:
+                return "Abertura"
+            else:
+                return "Fechamento"
+        elif status == "acao":
+            if contagem % 2 == 0:
+                return "Iniciar"
+            else:
+                return "Fechar"
 
     def confirmar_viatura():
         if viatura_selecionada:
@@ -369,6 +406,7 @@ def main(page: ft.Page):
         list_view.controls.clear()
 
         var_viatura,status = pesquisar_viatura(campo_busca.value)
+        
         if len(var_viatura) == 0 or status == 400:
             list_view.controls.append(
                 ft.Text(
@@ -573,11 +611,60 @@ def main(page: ft.Page):
             botao_viatura.disabled = True
             botao_viatura.content = "Selecione uma Viatura"
 
+    def selecionar_opcao(e):
+
+        linha = e.control.parent
+
+        linha.data = e.control.data
+
+        for botao in linha.controls:
+            botao.bgcolor = "#F8FAFC"
+            botao.border = ft.Border.all(1, "#E2E8F0")
+            botao.content.color = "#64748B"
+            botao.content.weight = ft.FontWeight.NORMAL
+
+        e.control.bgcolor = "#31543D"
+        e.control.border = ft.Border.all(1, "#31543D")
+        e.control.content.color = "white"
+        e.control.content.weight = ft.FontWeight.BOLD
+
+        page.update()
+
+    def criar_opcoes(opcoes):
+
+        botoes = []
+
+        for opcao in opcoes:
+            botoes.append(
+                ft.Container(
+                    expand=True,
+                    padding=ft.Padding(5, 10, 5, 10),
+                    bgcolor="#F8FAFC",
+                    border=ft.Border.all(1, "#E2E8F0"),
+                    border_radius=10,
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Text(
+                        opcao,
+                        size=10,
+                        color="#64748B",
+                        weight=ft.FontWeight.NORMAL,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
+                    data=opcao,
+                    on_click=selecionar_opcao,
+                )
+            )
+
+        return botoes
+
     def route_change():
         page.views.clear()
 
         if page.route != '/' and not usuario_logado:
             navegar('/')
+
+        if page.route == "/viatruas" and registro_checklist:
+            navegar('/checklist')
 
         if page.route == '/checklist' and not viatura_selecionada:
             navegar('/viaturas')
@@ -879,23 +966,12 @@ def main(page: ft.Page):
                                                                         weight=ft.FontWeight.BOLD,
                                                                     ),
                                                                     ft.Text(
-                                                                        "Aguardando Checklist de Abertura",
+                                                                        f"Aguardando Checklist de {verificar_status('turno')}",
                                                                         size=12,
                                                                         color="#7B341E",
                                                                         weight=ft.FontWeight.W_500,
                                                                     ),
                                                                 ],
-                                                            ),
-                                                            ft.Container(
-                                                                content=ft.Text(
-                                                                    "Pendente",
-                                                                    size=10,
-                                                                    color="#7B341E",
-                                                                    weight=ft.FontWeight.BOLD,
-                                                                ),
-                                                                bgcolor="#FEF3C7",
-                                                                padding=6,
-                                                                border_radius=12,
                                                             ),
                                                         ],
                                                     ),
@@ -946,7 +1022,7 @@ def main(page: ft.Page):
                                                                         weight=ft.FontWeight.W_500,
                                                                     ),
                                                                     ft.Text(
-                                                                        "Iniciar Checklist de Turno",
+                                                                        f"{verificar_status("acao")} Checklist de Turno",
                                                                         size=14,
                                                                         color="white",
                                                                         weight=ft.FontWeight.BOLD,
@@ -1319,6 +1395,153 @@ def main(page: ft.Page):
                 )
             )
 
+        elif page.route == "/checklist":
+            page.views.append(
+                View(
+                    route="/checklist",
+                    bgcolor='#1E293B',
+                    padding=0,
+                    navigation_bar=ft.NavigationBar(
+                        selected_index=0,
+                        bgcolor="white",
+                        indicator_color="#f5dede",
+                        on_change=navegar_paginas,
+                        destinations=[
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.CHECKLIST_OUTLINED,
+                                selected_icon=ft.Icons.CHECKLIST,
+                                label="Check-list",
+                            ),
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.HOME_OUTLINED,
+                                selected_icon=ft.Icons.HOME,
+                                label="Página inicial",
+                            ),
+                            ft.NavigationBarDestination(
+                                icon=ft.Icons.DIRECTIONS_CAR_OUTLINED,
+                                selected_icon=ft.Icons.DIRECTIONS_CAR,
+                                label="Viaturas",
+                            ),
+                        ],
+                    ),
+                    controls=[
+                        ft.Column(
+                            controls=[
+                                ft.Column(
+                                    width=370,
+                                    spacing=10,
+                                    controls=[
+                                        ft.Container(
+                                            padding=12,
+                                            bgcolor="white",
+                                            border_radius=14,
+                                            content=ft.Column(
+                                                spacing=5,
+                                                controls=[
+                                                    ft.Row(
+                                                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                        controls=[
+                                                            ft.Column(
+                                                                spacing=2,
+                                                                controls=[
+                                                                    ft.Text(usuario_logado['nome'], size=12, color="#1E293B",
+                                                                            weight=ft.FontWeight.BOLD),
+                                                                    ft.Text(f"Matrícula: {usuario_logado['matricula']} • 10º BPM", size=9,
+                                                                            color="#94A3B8"),
+                                                                ],
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    ft.Text(f"Viatura: {viatura_selecionada['prefixo']} ({viatura_selecionada['modelo']})", size=10, color="#334155",
+                                                            weight=ft.FontWeight.BOLD),
+                                                ],
+                                            ),
+                                        ),
+
+                                        ft.Container(
+                                            width=370,
+                                            padding=12,
+                                            bgcolor="white",
+                                            border_radius=14,
+                                            content=ft.Column(
+                                                spacing=10,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=7,
+                                                        controls=[
+                                                            ft.Icon(ft.Icons.SPEED, color="#31543D", size=16),
+                                                            ft.Text(
+                                                                "1. IDENTIFICAÇÃO & QUILOMETRAGEM",
+                                                                size=12,
+                                                                color="#1E293B",
+                                                                weight=ft.FontWeight.BOLD,
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    ft.Text("Odômetro de Partida", size=10, color="#64748B",
+                                                            weight=ft.FontWeight.BOLD),
+                                                    campo_odometro,
+                                                    ft.Text("Nível de Combustível", size=10, color="#64748B",
+                                                            weight=ft.FontWeight.BOLD),
+                                                    combustivel
+
+                                                ],
+                                            ),
+                                        ),
+                                        ft.Container(
+                                            width=370,
+                                            padding=12,
+                                            bgcolor="white",
+                                            border_radius=14,
+                                            content=ft.Column(
+                                                spacing=10,
+                                                controls=[
+                                                    ft.Row(
+                                                        spacing=7,
+                                                        controls=[
+                                                            ft.Icon(ft.Icons.TIRE_REPAIR, color="#31543D", size=16),
+                                                            ft.Text(
+                                                                "2. CONDIÇÕES MECÂNICAS E PNEUS",
+                                                                size=12,
+                                                                color="#1E293B",
+                                                                weight=ft.FontWeight.BOLD,
+                                                            ),
+                                                        ],
+                                                    ),
+                                                    ft.Text("Estado dos Pneus", size=10, color="#64748B",
+                                                            weight=ft.FontWeight.BOLD),
+                                                    pneus,
+                                                    ft.Text("Nível do Óleo", size=10, color="#64748B",
+                                                            weight=ft.FontWeight.BOLD),
+                                                    oleo,
+                                                    ft.Text("Freios e Fluidos", size=10, color="#64748B",
+                                                            weight=ft.FontWeight.BOLD),
+                                                    freios
+
+                                                ],
+                                            ),
+                                        ),
+
+
+                                        ft.Button(
+                                            content="Finalizar Check-list",
+                                            width=370,
+                                            height=46,
+                                            style=ft.ButtonStyle(
+                                                bgcolor="#31543D",
+                                                color="white",
+                                                shape=ft.RoundedRectangleBorder(radius=10),
+                                            ),
+                                            on_click=finalizar_checklist,
+                                        ),
+                                    ],
+                                )
+                            ],
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        )
+                    ]
+                )
+            )
 
         page.update()
 
@@ -1353,6 +1576,26 @@ def main(page: ft.Page):
             shape=ft.RoundedRectangleBorder(radius=10),
         ),
         on_click=confirmar_viatura,
+    )
+
+    combustivel = ft.Row(
+        spacing=6,
+        controls=criar_opcoes(["1/4", "1/2", "3/4", "Cheio"])
+    )
+
+    pneus = ft.Row(
+        spacing=6,
+        controls=criar_opcoes(["1/4", "1/2", "3/4", "Cheio"])
+    )
+
+    oelo = ft.Row(
+        spacing=6,
+        controls=criar_opcoes(["1/4", "1/2", "3/4", "Cheio"])
+    )
+
+    freios = ft.Row(
+        spacing=6,
+        controls=criar_opcoes(["1/4", "1/2", "3/4", "Cheio"])
     )
 
     page.on_route_change = route_change
