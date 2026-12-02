@@ -249,16 +249,16 @@ def main(page: ft.Page):
                 return
 
         else:
-            navegar("/tela_inicial")
+            navegar("/viaturas")
             return
 
     def confirmar_viatura():
         if viatura_selecionada:
+            exibir_alarme("")
             navegar('/checklist')
         else:
             exibir_alarme("Selecione uma Viatura para continuar!")
             return
-
 
     def montar_lista_viatura():
         list_view.controls.clear()
@@ -269,10 +269,15 @@ def main(page: ft.Page):
 
         if len(var_viatura) == 0:
             list_view.controls.append(
-                ft.Text(
-                    "Nenhuma viatura encontrada.",
-                    color="grey600",
-                    size=12,
+                ft.Container(
+                    width=float("inf"),
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Text(
+                        "Nenhuma viatura encontrada.",
+                        color="grey600",
+                        size=12,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
                 )
             )
 
@@ -480,11 +485,16 @@ def main(page: ft.Page):
 
         if status_v != 200 or "msg" in var_viatura:
             quantidade_viaturas.value = "0"
-            return list_view.controls.append(
-                ft.Text(
-                    "Nenhuma viatura encontrada.",
-                    color="grey600",
-                    size=12,
+            list_view.controls.append(
+                ft.Container(
+                    width=float("inf"),
+                    alignment=ft.Alignment.CENTER,
+                    content=ft.Text(
+                        "Nenhuma viatura encontrada.",
+                        color="grey600",
+                        size=12,
+                        text_align=ft.TextAlign.CENTER,
+                    ),
                 )
             )
 
@@ -1396,13 +1406,14 @@ def main(page: ft.Page):
                                                                     ],
                                                                 ),
                                                                 ft.Text(
-                                                                    viatura_recente.get('modelo',"Nenhuma"),
+                                                                    viatura_recente.get('modelo', "Nenhuma"),
                                                                     size=18,
                                                                     weight=ft.FontWeight.BOLD,
                                                                     color="#1A252F",
                                                                 ),
                                                                 ft.Text(
-                                                                    viatura_recente.get("prefixo", "Sem histórico de utilização"),
+                                                                    viatura_recente.get("prefixo",
+                                                                                        "Sem histórico de utilização"),
                                                                     size=10,
                                                                     color="grey600",
                                                                 ),
@@ -1952,7 +1963,7 @@ def main(page: ft.Page):
 
         page.update()
 
-    list_view = ft.ListView(spacing=10, expand=True)
+    list_view = ft.ListView(spacing=10, expand=True, )
 
     campo_busca = ft.TextField(
         hint_text="Buscar por prefixo...",
@@ -1978,7 +1989,6 @@ def main(page: ft.Page):
         on_click=confirmar_viatura,
     )
 
-
     campo_calibragem = ft.Row(
         spacing=6,
         controls=criar_opcoes(lista_calibragem)
@@ -1988,7 +1998,6 @@ def main(page: ft.Page):
         spacing=6,
         controls=criar_opcoes(lista_oleo)
     )
-
 
     page.on_route_change = route_change
 
